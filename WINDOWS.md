@@ -9,7 +9,7 @@
 | --- | --- |
 | All ten plugins, their windows and presets | Done |
 | Tests | All pass under Wine, as does `minihost`; REAPER 6.83 for Windows plays all ten under Wine |
-| Real Windows | Tried on one PC, without trouble |
+| Real Windows | One short try on one PC, mostly Dope Chain and without an audio interface; seemed okay |
 | Installer | `install.cmd`, for the current user; nothing is signed |
 | Dope Split window | Not ported |
 | `dope-split` command | Python itself is portable; needs a launcher and paths for Windows |

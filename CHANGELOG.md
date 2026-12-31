@@ -4,8 +4,8 @@
 
 The first public version: ten audio plugins in one CLAP file, and a drum splitter for Linux.
 
-**The Windows version is new.** It passes its tests under Wine and has been tried on one real Windows PC so far.
-Reports are very welcome.
+**The Windows version is new.** It passes its tests under Wine. On a real Windows PC it has had one short try so
+far, mostly Dope Chain and without an audio interface, and seemed okay. Reports are very welcome.
 
 **The Mac version is a prerelease.** Automatic tests have loaded it and worked its windows on Apple Silicon and
 Intel Macs, but nobody has used it in a DAW there yet. If you try it, please say how it went, even if it just works.
