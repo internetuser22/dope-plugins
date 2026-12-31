@@ -21,6 +21,12 @@ the plugin uses from macOS are listed in `packaging/mac-stubs`.
 - While something is typed, a hidden text view holds the keyboard, so hosts keep their shortcuts to themselves.
 - Presets are in `~/Library/Application Support/Dope/Presets`.
 
+## Trying it without a Mac
+
+`.github/workflows/mac.yml` runs on GitHub's Macs, Apple Silicon and Intel: it installs the package made on Linux, runs
+the tests, drives every plugin's window and keeps pictures of them with the run, under *Artifacts*. It starts with a
+push to `master`, or by hand under *Actions*. It says nothing about real hosts, a real mouse or a real screen.
+
 ## Left to do
 
 1. **Run it on a Mac.** `cargo test --release` there runs the tests, and

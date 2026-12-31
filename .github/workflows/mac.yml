@@ -1,0 +1,67 @@
+# Runs the Mac package on real Macs: the very file packaging/build-mac.sh makes on Linux, not a rebuild.
+name: Mac
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'docs/**', 'splitter/**', 'drumsplit/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y lld llvm zip
+      - run: rustup update stable && rustup default stable && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: packaging/build-mac.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/*.zip
+          if-no-files-found: error
+
+  try:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple Silicon and Intel
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: package
+      - name: Install the package
+        run: |
+          unzip -q package/*.zip -d package
+          sh package/dope-*/install.sh
+          codesign --verify --verbose "$HOME/Library/Audio/Plug-Ins/CLAP/Dope.clap/Contents/MacOS/Dope"
+      - name: Tests
+        run: rustup update stable && rustup default stable && cargo test --release --locked
+      - name: Every plugin's window
+        if: ${{ !cancelled() }}
+        run: |
+          cargo build --release --locked --example minihost
+          mkdir -p shots
+          failed=
+          for scene in gate align comp presets eq smooth chain limiter tape clip pop; do
+              echo "== $scene"
+              target/release/examples/minihost "$HOME/Library/Audio/Plug-Ins/CLAP/Dope.clap/Contents/MacOS/Dope" shots $scene ||
+                  failed="$failed $scene"
+          done
+          python3 packaging/ppm2png.py shots
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-${{ matrix.os }}
+          path: shots/*.png
