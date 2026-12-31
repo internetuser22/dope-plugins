@@ -1,0 +1,18 @@
+[package]
+name = "dope-split-window"
+version = "0.6.1"
+edition = "2021"
+description = "Dope Split: a window for the drum stem splitter"
+publish = false
+
+[lib]
+name = "dope_split_window"
+
+[[bin]]
+name = "dope-split-window"
+path = "src/main.rs"
+
+[dependencies]
+dope = { path = ".." }
+x11-dl = "2.21.0"
+libloading = "0.8.9"
