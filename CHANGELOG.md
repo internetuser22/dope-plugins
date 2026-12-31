@@ -7,8 +7,8 @@ The first public version: ten audio plugins in one CLAP file, and a drum splitte
 **The Windows version is new and has only been tested under Wine, not on a real Windows PC yet.** Reports are
 very welcome.
 
-**The Mac version is a prerelease that has never been run**, as it was built without a Mac. It may not load at
-all. If you try it, please say how it went, even if it just works.
+**The Mac version is a prerelease.** Automatic tests have loaded it and worked its windows on Apple Silicon and
+Intel Macs, but nobody has used it in a DAW there yet. If you try it, please say how it went, even if it just works.
 
 For any report, open an issue with your DAW and its version, your system, the display scaling and a screenshot.
 

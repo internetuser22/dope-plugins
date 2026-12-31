@@ -47,7 +47,18 @@ jobs:
           codesign --verify --strict --verbose "$HOME/Library/Audio/Plug-Ins/CLAP/Dope.clap"
       - name: Tests
         if: ${{ !cancelled() }}
-        run: rustup update stable && rustup default stable && cargo test --release --locked
+        run: rustup update stable && rustup default stable && cargo test --release --locked -- --skip is_cheap_enough
+      - name: Speed
+        if: ${{ !cancelled() }}
+        # On its own, as the other tests would slow it down. Twice, to see how steady the machine is.
+        run: |
+          sysctl -n machdep.cpu.brand_string hw.ncpu
+          cargo test --release --locked --test modules --no-run
+          failed=
+          for i in 1 2; do
+              cargo test --release --locked --test modules is_cheap_enough -- --nocapture || failed=1
+          done
+          [ -z "$failed" ]
       - name: Every plugin's window
         if: ${{ !cancelled() }}
         run: |

@@ -345,6 +345,7 @@ fn is_cheap_enough() {
     let base = Module::Eq.chain_base();
     let mut chain: Vec<_> = all_bands.iter().map(|&(i, v)| (base + i, v)).collect();
     chain.extend(MODULES.map(|m| (m.chain_base() + m.bypass(), 0.0)));
+    let mut dear = vec![];
     for (name, mut r) in [
         ("Comp", Run::new(Module::Comp, SR, &[])), ("EQ, 8 dynamic bands", Run::new(Module::Eq, SR, &all_bands)),
         ("Smooth", Run::new(Module::Smooth, SR, &[])),
@@ -358,8 +359,11 @@ fn is_cheap_enough() {
         r.mono(&x);
         let load = t.elapsed().as_secs_f64() / 10.0 * 100.0;
         println!("{name}: {load:.2} % of one core");
-        assert!(load < 25.0);
+        if load >= 25.0 {
+            dear.push(name);
+        }
     }
+    assert!(dear.is_empty(), "too slow: {dear:?}");
 }
 
 /// Largest value of the wave through these samples, looking 8 times between each two.

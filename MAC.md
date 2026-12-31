@@ -8,9 +8,9 @@ the plugin uses from macOS are listed in `packaging/mac-stubs`.
 
 | Part | State |
 | --- | --- |
-| All ten plugins, their windows and presets | Written and built, **never run** |
+| All ten plugins, their windows and presets | Load and respond in `minihost` on GitHub's Macs, Apple Silicon and Intel. **Never tried in a DAW** |
 | The file | Both processors; needs only what comes with macOS; its ad hoc signature is intact |
-| Tests | Not run on a Mac. The sound code is the same as on Linux and Windows, where they pass |
+| Tests | All pass on Apple Silicon. On Intel all but the speed test, `is_cheap_enough`: the whole chain took 52 % of a core on GitHub's machine, where 25 % is the limit; not explained yet |
 | Installer | `install.sh`, for the current user; not signed with an Apple account or notarized |
 | Dope Split | Not ported |
 
@@ -29,7 +29,7 @@ push to `master`, or by hand under *Actions*. It says nothing about real hosts, 
 
 ## Left to do
 
-1. **Run it on a Mac.** `cargo test --release` there runs the tests, and
+1. **Run it on a real Mac.** `cargo test --release` there runs the tests, and
 
        cargo build --release --lib --examples
        target/release/examples/minihost target/release/libdope.dylib /tmp comp
