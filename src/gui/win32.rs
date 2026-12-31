@@ -2,7 +2,7 @@
 //! nothing here is ever called back while it is at work.
 
 use super::bar::Key;
-use super::{Canvas, Face, Kind, Panel, Shared};
+use super::{Canvas, Event, Face, Kind, Panel, Shared};
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
@@ -18,16 +18,6 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 const TIMER: usize = 1;
 /// Shift is held, in a mouse message
 const MK_SHIFT: u32 = 4;
-
-enum Event {
-    Press(i32, i32, u32),
-    Move(i32, i32, bool),
-    /// In units of 1/120 of a notch
-    Wheel(i32, i32, i32, bool),
-    Release,
-    Leave,
-    Key(Key),
-}
 
 /// What the window procedure works with. The window owns one share, `Gui` the other.
 #[derive(Default)]
@@ -50,8 +40,6 @@ pub struct Gui {
     /// The text box that holds the keyboard for us, and who had it before.
     keyboard: Option<(HWND, HWND)>,
     visible: bool,
-    /// What is left of the wheel's turns after whole notches
-    turned: i32,
 }
 
 /// This module, not the host's program.
@@ -71,7 +59,7 @@ fn class_name() -> Vec<u16> {
 impl Gui {
     pub fn new(kind: Kind, shared: Arc<Shared>, notify: Box<dyn Fn()>) -> Option<Self> {
         let face = Face::new(kind, shared, notify);
-        Some(Self { window: null_mut(), post: Default::default(), face, keyboard: None, visible: false, turned: 0 })
+        Some(Self { window: null_mut(), post: Default::default(), face, keyboard: None, visible: false })
     }
     /// What to call regularly while there is a window; it should come back to `tick`.
     pub fn on_timer(&mut self, f: Box<dyn Fn()>) {
@@ -141,24 +129,7 @@ impl Gui {
             return;
         }
         let events = self.post.events.take();
-        for e in events {
-            match e {
-                Event::Press(x, y, time) => self.face.press(x, y, time),
-                Event::Move(x, y, fine) => self.face.motion(x, y, fine),
-                Event::Wheel(x, y, by, fine) => {
-                    self.turned += by;
-                    let notches = self.turned / WHEEL_DELTA as i32;
-                    self.turned -= notches * WHEEL_DELTA as i32;
-                    for _ in 0..notches.abs().min(20) {
-                        self.face.wheel(x, y, notches.signum() as f64, fine);
-                    }
-                }
-                Event::Release => self.face.bar.release(),
-                Event::Leave => self.face.bar.leave(),
-                Event::Key(key) if self.face.bar.typing() => self.face.bar.key(key),
-                Event::Key(_) => {}
-            }
-        }
+        self.face.handle(events, 1.0);
         self.hold_keyboard(self.face.bar.typing() && self.visible);
         if !self.visible {
             return;
@@ -258,7 +229,8 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
     Rc::increment_strong_count(share);
     let post = Rc::from_raw(share);
     let push = |e| post.events.borrow_mut().push(e);
-    let (x, y) = (l as i16 as i32, (l >> 16) as i16 as i32);
+    let (left, top) = (l as i16 as i32, (l >> 16) as i16 as i32);
+    let (x, y) = (left as f64, top as f64);
     let fine = w as u32 & MK_SHIFT != 0;
     match message {
         WM_TIMER if w == TIMER => {
@@ -308,9 +280,9 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
             push(Event::Leave);
         }
         WM_MOUSEWHEEL => {
-            let mut at = POINT { x, y }; // on the screen, unlike the others
+            let mut at = POINT { x: left, y: top }; // on the screen, unlike the others
             ScreenToClient(window, &mut at);
-            push(Event::Wheel(at.x, at.y, (w >> 16) as i16 as i32, fine));
+            push(Event::Wheel(at.x as f64, at.y as f64, (w >> 16) as i16 as i32, fine));
         }
         WM_KEYDOWN if post.typing.get() && w as u16 == VK_DELETE => push(Event::Key(Key::Erase)),
         WM_CHAR if post.typing.get() => match char::from_u32(w as u32) {

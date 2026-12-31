@@ -8,8 +8,9 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering::*};
 use std::time::{Duration, Instant};
 
+#[cfg_attr(target_os = "macos", path = "desk/mac.rs")]
 #[cfg_attr(windows, path = "desk/win32.rs")]
-#[cfg_attr(not(windows), path = "desk/x11.rs")]
+#[cfg_attr(target_os = "linux", path = "desk/x11.rs")]
 mod desk;
 use desk::Desk;
 
@@ -66,7 +67,7 @@ fn main() {
     let align = scene == "align";
     let index = ["gate", "align", "comp", "eq", "smooth", "chain", "limiter", "tape", "clip", "pop"].iter().position(|s| *s == scene || (scene == "presets" && *s == "comp")).expect("unknown scene");
     let home = std::env::temp_dir().join(format!("minihost-{}", std::process::id()));
-    std::env::set_var(if cfg!(windows) { "APPDATA" } else { "XDG_DATA_HOME" }, &home); // never the user's own presets
+    std::env::set_var(if cfg!(windows) { "APPDATA" } else if cfg!(target_os = "macos") { "HOME" } else { "XDG_DATA_HOME" }, &home); // never the user's own presets
     unsafe {
         let lib = libloading::Library::new(&args[1]).unwrap();
         let entry: libloading::Symbol<*const clap_plugin_entry> = lib.get(b"clap_entry\0").unwrap();
@@ -117,7 +118,7 @@ fn main() {
                     audio_inputs_count: 1 + align as u32, audio_outputs_count: 1, in_events: &ie, out_events: &oe };
                 (*p).process.unwrap()(p, &proc);
                 let t = Instant::now();
-                if cfg!(windows) { desk.pump() } else { timer.on_timer.unwrap()(p, 7) }
+                if cfg!(not(target_os = "linux")) { desk.pump() } else { timer.on_timer.unwrap()(p, 7) }
                 draw.set(draw.get() + t.elapsed());
                 ticks.set(ticks.get() + 1);
                 std::thread::sleep(Duration::from_millis(16).saturating_sub(t.elapsed()));
@@ -163,7 +164,7 @@ fn main() {
         let plot = |u: f64, v: f64, top: f64| ((24.0 + u * 868.0) as i32, (84.0 + top + (1.0 - v) * 282.0) as i32);
         match scene {
             "presets" => {
-                let folder = home.join(if cfg!(windows) { "Dope/Presets/Dope Comp" } else { "dope/presets/Dope Comp" });
+                let folder = home.join(if cfg!(windows) { "Dope/Presets/Dope Comp" } else if cfg!(target_os = "macos") { "Library/Application Support/Dope/Presets/Dope Comp" } else { "dope/presets/Dope Comp" });
                 let files = || {
                     let mut n: Vec<_> = std::fs::read_dir(&folder).into_iter().flatten().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
                     n.sort();

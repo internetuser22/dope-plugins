@@ -972,7 +972,13 @@ static GUI: clap_plugin_gui = clap_plugin_gui {
     show: Some(gui_show),
     hide: Some(gui_hide),
 };
-const WINDOW_API: &CStr = if cfg!(windows) { CLAP_WINDOW_API_WIN32 } else { CLAP_WINDOW_API_X11 };
+const WINDOW_API: &CStr = if cfg!(windows) {
+    CLAP_WINDOW_API_WIN32
+} else if cfg!(target_os = "macos") {
+    CLAP_WINDOW_API_COCOA
+} else {
+    CLAP_WINDOW_API_X11
+};
 unsafe extern "C" fn gui_supported(_: *const clap_plugin, api: *const c_char, floating: bool) -> bool {
     !floating && !api.is_null() && CStr::from_ptr(api) == WINDOW_API
 }
@@ -999,10 +1005,10 @@ unsafe extern "C" fn gui_create(plugin: *const clap_plugin, api: *const c_char, 
     });
     let Some(mut gui) = Gui::new(p.kind, p.shared.clone(), notify) else { return false };
     gui.set_scale(m.scale);
-    // Windows has timers of its own, which work in hosts that offer none.
-    #[cfg(windows)]
+    // Windows and macOS have timers of their own, which work in hosts that offer none.
+    #[cfg(not(target_os = "linux"))]
     gui.on_timer(Box::new(move || unsafe { gui_tick(plugin) }));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
         let mut id = CLAP_INVALID_ID;
         match host_ext::<clap_host_timer_support>(host, CLAP_EXT_TIMER_SUPPORT).and_then(|t| t.register_timer) {
@@ -1026,7 +1032,8 @@ unsafe extern "C" fn gui_destroy(plugin: *const clap_plugin) {
     m.gui = None;
 }
 unsafe extern "C" fn gui_set_scale(plugin: *const clap_plugin, scale: f64) -> bool {
-    if !(0.25..=8.0).contains(&scale) {
+    // macOS measures in points, whatever the screen.
+    if cfg!(target_os = "macos") || !(0.25..=8.0).contains(&scale) {
         return false;
     }
     let m = main(this(plugin));
@@ -1074,7 +1081,9 @@ unsafe extern "C" fn gui_set_parent(plugin: *const clap_plugin, window: *const c
         Some(g) => {
             #[cfg(windows)]
             return g.attach(w.specific.win32);
-            #[cfg(not(windows))]
+            #[cfg(target_os = "macos")]
+            return g.attach(w.specific.cocoa);
+            #[cfg(target_os = "linux")]
             g.attach(w.specific.x11)
         },
         None => false,

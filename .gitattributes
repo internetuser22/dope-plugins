@@ -1,0 +1,2 @@
+# Windows reads its line ends from the file as it is.
+packaging/install.cmd -text

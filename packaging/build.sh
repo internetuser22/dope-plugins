@@ -4,7 +4,9 @@ set -eu
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 name=dope-$version-linux-x86_64
-cargo build --release --offline --workspace
+# Keep the paths of the computer it is built on out of the files.
+export RUSTFLAGS="--remap-path-prefix=$PWD=dope --remap-path-prefix=$HOME=~"
+cargo build --release --locked --workspace
 for f in libdope.so dope-split-window; do
     # Weak symbols are optional; every other one has to exist in Ubuntu 22.04's glibc.
     needs=$(objdump -T "target/release/$f" | grep -v ' w ' | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -1)

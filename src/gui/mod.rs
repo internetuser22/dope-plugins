@@ -1,4 +1,4 @@
-//! What all windows share. The system's part is in `x11` and `win32`.
+//! What all windows share. The system's part is in `x11`, `win32` and `mac`.
 
 mod align;
 mod bar;
@@ -10,9 +10,11 @@ mod spectrum;
 mod typed;
 pub mod tube;
 pub mod view;
+#[cfg(target_os = "macos")]
+mod mac;
 #[cfg(windows)]
 mod win32;
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 mod x11;
 
 use crate::plugin::Kind;
@@ -22,9 +24,11 @@ use bar::Bar;
 use canvas::Canvas;
 use std::sync::Arc;
 use view::View;
+#[cfg(target_os = "macos")]
+pub use mac::Gui;
 #[cfg(windows)]
 pub use win32::Gui;
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 pub use x11::{put, Gui};
 
 const WIDTH: f64 = 960.0;
@@ -65,6 +69,21 @@ pub(crate) trait Panel {
     fn draw(&mut self, c: &Canvas, everything: bool) -> Option<(f64, f64)>;
 }
 
+/// What happened in the window since the last tick, in the system's own units of length.
+#[cfg(not(target_os = "linux"))]
+enum Event {
+    /// The time is in milliseconds.
+    Press(f64, f64, u32),
+    Move(f64, f64, bool),
+    /// `NOTCH` is one step of an ordinary wheel.
+    Wheel(f64, f64, i32, bool),
+    Release,
+    Leave,
+    Key(bar::Key),
+}
+#[cfg(not(target_os = "linux"))]
+const NOTCH: i32 = 120;
+
 /// The contents of a window, whatever system it is on. Positions and sizes are in pixels.
 struct Face {
     base: (f64, f64),
@@ -73,6 +92,9 @@ struct Face {
     bar: Bar,
     /// When, in milliseconds, and where
     last_click: Option<(u32, f64, f64)>,
+    /// What is left of the wheel's turns after whole notches
+    #[cfg(not(target_os = "linux"))]
+    turned: i32,
     /// Ticks to sit out, so large windows on slow machines do not hog the host's main thread.
     rest: u32,
 }
@@ -80,7 +102,16 @@ struct Face {
 impl Face {
     fn new(kind: Kind, shared: Arc<Shared>, notify: Box<dyn Fn()>) -> Self {
         let base = base_size(kind);
-        Self { base, size: (base.0 as u32, base.1 as u32), canvas: None, bar: panel(kind, shared, notify), last_click: None, rest: 0 }
+        Self {
+            base,
+            size: (base.0 as u32, base.1 as u32),
+            canvas: None,
+            bar: panel(kind, shared, notify),
+            last_click: None,
+            #[cfg(not(target_os = "linux"))]
+            turned: 0,
+            rest: 0,
+        }
     }
     fn scaled(&self, scale: f64) -> (u32, u32) {
         ((self.base.0 * scale).round() as u32, (self.base.1 * scale).round() as u32)
@@ -95,6 +126,29 @@ impl Face {
     }
     fn scale(&self) -> f64 {
         (self.size.0 as f64 / self.base.0).min(self.size.1 as f64 / self.base.1)
+    }
+    /// `ratio` turns the events' lengths into pixels.
+    #[cfg(not(target_os = "linux"))]
+    fn handle(&mut self, events: Vec<Event>, ratio: f64) {
+        let pixel = |v: f64| (v * ratio).round() as i32;
+        for e in events {
+            match e {
+                Event::Press(x, y, time) => self.press(pixel(x), pixel(y), time),
+                Event::Move(x, y, fine) => self.motion(pixel(x), pixel(y), fine),
+                Event::Wheel(x, y, by, fine) => {
+                    self.turned += by;
+                    let notches = self.turned / NOTCH;
+                    self.turned -= notches * NOTCH;
+                    for _ in 0..notches.abs().min(20) {
+                        self.wheel(pixel(x), pixel(y), notches.signum() as f64, fine);
+                    }
+                }
+                Event::Release => self.bar.release(),
+                Event::Leave => self.bar.leave(),
+                Event::Key(key) if self.bar.typing() => self.bar.key(key),
+                Event::Key(_) => {}
+            }
+        }
     }
     fn at(&self, x: i32, y: i32) -> (f64, f64) {
         (x as f64 / self.scale(), y as f64 / self.scale())

@@ -16,8 +16,8 @@
 
 ## How it is put together
 
-- `src/gui/canvas.rs` draws everything on both systems, with tiny-skia and a built-in Roboto.
-- `src/gui/mod.rs` holds what all windows share; `x11.rs` and `win32.rs` are only the system's side.
+- `src/gui/canvas.rs` draws everything on every system, with tiny-skia and a built-in Roboto.
+- `src/gui/mod.rs` holds what all windows share; `x11.rs`, `win32.rs` and `mac.rs` are only the system's side.
 - The Windows window has its own timer, as many hosts there offer none. Messages wait in a queue until it
   comes round, so the plugin is never called back while it is at work.
 - While something is typed, a hidden text box holds the keyboard. Hosts keep their shortcuts, such as

@@ -49,6 +49,9 @@ impl Store {
         if cfg!(windows) {
             return Some(Self::at(&set("APPDATA")?.join("Dope").join("Presets"), plugin, defs));
         }
+        if cfg!(target_os = "macos") {
+            return Some(Self::at(&set("HOME")?.join("Library/Application Support/Dope/Presets"), plugin, defs));
+        }
         let data = set("XDG_DATA_HOME").or_else(|| Some(set("HOME")?.join(".local/share")))?;
         Some(Self::at(&data.join("dope/presets"), plugin, defs))
     }

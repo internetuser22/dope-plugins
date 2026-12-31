@@ -1,7 +1,14 @@
 # Dope plugins
 
-Audio tools for Linux and Windows, in one CLAP file, plus a drum splitter with its own window (Linux only
+Audio tools for Linux, Windows and Mac, in one CLAP file, plus a drum splitter with its own window (Linux only
 for now).
+
+> **This is a beta.** On Linux it has been used in REAPER. **The Windows version is new and has only been
+> tested under Wine, not on a real Windows PC yet. The Mac version is a prerelease that has never been run at
+> all:** it was built on Linux, and nobody has opened it on a Mac so far. Bitwig is untested everywhere. Save
+> your project first, and keep the volume down the first time. If something is wrong, please open an issue
+> with your DAW and its version, your system, on Windows the display scaling (Settings > System > Display),
+> and a screenshot.
 
 - **Dope Gate**: gate, expander and ducker. Six styles (Classic, Clean, Vocal, Guitar, Upward,
   Ducking), up to 10 ms lookahead, hysteresis, a filtered internal or external sidechain,
@@ -46,6 +53,15 @@ needs no administrator. `install.cmd /uninstall` removes it. To install for ever
 `Dope.clap` to `C:\Program Files\Common Files\CLAP` yourself instead.
 
 Needs 64-bit Windows 10 or newer. The files are not signed, so Windows may ask whether to trust them.
+
+### Mac
+
+Unzip everything, open Terminal, type `sh` and a space, drag `install.sh` into the window and press Enter. It
+copies `Dope.clap` to `~/Library/Audio/Plug-Ins/CLAP` and needs no administrator. The plugins are not signed with
+an Apple account, so it also takes the "downloaded" mark off them, without which macOS would refuse them.
+`sh install.sh --uninstall` removes them.
+
+Needs macOS 11 or newer, on Apple Silicon or Intel.
 
 ## Using the plugins
 
@@ -102,7 +118,7 @@ moved apart, or with either in *Realtime*, they do not. The sidechain input feed
 *Delta* plays only what a plugin changes, lined up with the input and with plain volume left out, so
 that makeup gain does not drown it. Dope Smooth calls it *Hear what is removed*; Dope Align has none,
 as moving a track in time leaves nothing useful to subtract. Dope Chain has one for the whole chain, and
-each module keeps its own.
+each module keeps its own, which the chain's replaces while it is on.
 
 Dope EQ's dynamic bands each have an *Attack* and *Release*.
 
@@ -156,10 +172,17 @@ not included. Put it in `~/.local/share/dope/models`, or link an existing copy:
 
     cargo test --release
     packaging/build.sh
+    packaging/build-windows.sh
+    packaging/build-mac.sh
+
+This needs Rust and a C linker. The Windows package is made on Linux too, with MinGW and
+`rustup target add x86_64-pc-windows-gnu`; `WINDOWS.md` has the details.
+So is the Mac one, with LLVM (`ld64.lld`, `llvm-lipo`, `llvm-otool`) and the targets `aarch64-apple-darwin` and
+`x86_64-apple-darwin`; see `MAC.md`.
 
 `examples/minihost.rs` drives every plugin window on a (virtual) X display and takes screenshots.
 `examples/dopewav.rs` renders a WAV through any of the plugins offline.
 
 ## Licence
 
-MIT, see `LICENSE` (`LICENSE.txt` on Windows). The work of others in it keeps its own licences, listed in `THIRD-PARTY.txt`.
+MIT, see `LICENSE` (`LICENSE.txt` on Windows and Mac). The work of others in it keeps its own licences, listed in `THIRD-PARTY.txt`.
