@@ -40,5 +40,5 @@ Then rescan plugins in your DAW, which has to support CLAP, as REAPER and Bitwig
 
 ### Known gaps
 
-- Bitwig has not been tried on either system.
+- Bitwig has not been tried on any system.
 - Dope Split is only for Linux so far.
