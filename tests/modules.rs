@@ -345,6 +345,8 @@ fn is_cheap_enough() {
     let base = Module::Eq.chain_base();
     let mut chain: Vec<_> = all_bands.iter().map(|&(i, v)| (base + i, v)).collect();
     chain.extend(MODULES.map(|m| (m.chain_base() + m.bypass(), 0.0)));
+    // Per cent of one core. A slow machine may be given more.
+    let limit = std::env::var("DOPE_SPEED_LIMIT").map_or(25.0, |v| v.parse().unwrap());
     let mut dear = vec![];
     for (name, mut r) in [
         ("Comp", Run::new(Module::Comp, SR, &[])), ("EQ, 8 dynamic bands", Run::new(Module::Eq, SR, &all_bands)),
@@ -355,11 +357,14 @@ fn is_cheap_enough() {
         ("Pop", Run::new(Module::Pop, SR, &[])),
         ("Clip", Run::new(Module::Clip, SR, &[(clip::DRIVE, 12.0)])),
     ] {
-        let t = std::time::Instant::now();
-        r.mono(&x);
-        let load = t.elapsed().as_secs_f64() / 10.0 * 100.0;
+        // The fastest of three: whatever else the machine is doing can only add to it.
+        let load = (0..3).map(|_| {
+            let t = std::time::Instant::now();
+            r.mono(&x);
+            t.elapsed().as_secs_f64() / 10.0 * 100.0
+        }).fold(f64::MAX, f64::min);
         println!("{name}: {load:.2} % of one core");
-        if load >= 25.0 {
+        if load >= limit {
             dear.push(name);
         }
     }

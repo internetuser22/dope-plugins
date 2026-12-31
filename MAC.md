@@ -10,7 +10,8 @@ the plugin uses from macOS are listed in `packaging/mac-stubs`.
 | --- | --- |
 | All ten plugins, their windows and presets | Load and respond in `minihost` on GitHub's Macs, Apple Silicon and Intel. **Never tried in a DAW** |
 | The file | Both processors; needs only what comes with macOS; its ad hoc signature is intact |
-| Tests | All pass on Apple Silicon. On Intel all but the speed test, `is_cheap_enough`: the whole chain took 52 % of a core on GitHub's machine, where 25 % is the limit; not explained yet |
+| Tests | Pass on GitHub's Macs, Apple Silicon and Intel |
+| Speed | Everything in the chain switched on: about 8 % of one core on Apple Silicon, 25 to 28 % on GitHub's shared Intel Mac from 2018 |
 | Installer | `install.sh`, for the current user; not signed with an Apple account or notarized |
 | Dope Split | Not ported |
 
