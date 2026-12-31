@@ -821,3 +821,36 @@ fn smooth_and_clean_are_cleaner_than_the_originals() {
         assert!(smooth.0 < classic.0 - 6.0 && clean.0 < diode.0 - 3.0, "{name}");
     }
 }
+
+#[test]
+fn chain_delta_is_output_minus_input_whatever_is_on() {
+    let off = |m: Module| (m.chain_base() + m.bypass(), 1.0);
+    let on = |m: Module| (m.chain_base() + m.bypass(), 0.0);
+    let mut x = pink(48000, -20.0);
+    for (i, s) in x.iter_mut().enumerate() {
+        let t = (i % 12000) as f32 / 48000.0;
+        *s = *s * 0.05 + (*s * 3.0 + (t * 330.0).sin() * 0.5) * (-t * 25.0).exp();
+    }
+    let mut cases: Vec<(String, Vec<(usize, f64)>)> = MODULES
+        .iter()
+        .map(|&m| (m.name().to_string(), MODULES.iter().map(|&k| if k == m { on(k) } else { off(k) }).collect()))
+        .collect();
+    cases.push(("nothing".into(), MODULES.iter().map(|&m| off(m)).collect()));
+    cases.push(("everything".into(), MODULES.iter().map(|&m| on(m)).collect()));
+    for (name, mut set) in cases {
+        set.push((Module::Gate.chain_base() + 1, -30.0));
+        let mut r = Run::chain(&set);
+        let n = r.rack.latency();
+        let y = r.mono(&x);
+        let d = Run::chain(&[&set[..], &[(rack::chain_delta(), 1.0)]].concat()).mono(&x);
+        let own = MODULES.map(|m| (m.chain_index(m.delta().unwrap_or(smooth::DELTA)), 1.0));
+        let both = Run::chain(&[&set[..], &[(rack::chain_delta(), 1.0)], &own].concat()).mono(&x);
+        // The part of the input that is missing from the Delta, but for volume controls all of it
+        let (mut own, mut all) = (0.0, 0.0);
+        (n..x.len()).for_each(|i| (own, all) = (own + (y[i] - d[i]) * x[i - n], all + x[i - n] * x[i - n]));
+        let level = own / all;
+        let off = (n..x.len()).map(|i| (d[i] - (y[i] - x[i - n] * level)).abs()).fold(0.0, f32::max);
+        println!("chain delta, {name}: in {:.1}, out {:.1}, delta {:.1} dB, volume {level:.3}, off by {off:.1e}; with the modules' own too {:.1} dB", rms(&x), rms(&y), rms(&d), rms(&both));
+        assert!(off < 1e-4 && both == d, "{name}: {off}");
+    }
+}

@@ -1,6 +1,7 @@
 # Dope plugins
 
-Audio tools for Linux, in one CLAP file plus a drum splitter with its own window.
+Audio tools for Linux and Windows, in one CLAP file, plus a drum splitter with its own window (Linux only
+for now).
 
 - **Dope Gate**: gate, expander and ducker. Six styles (Classic, Clean, Vocal, Guitar, Upward,
   Ducking), up to 10 ms lookahead, hysteresis, a filtered internal or external sidechain,
@@ -26,19 +27,31 @@ Audio tools for Linux, in one CLAP file plus a drum splitter with its own window
 
 ## Install
 
+### Linux
+
     ./install.sh
 
 This copies `Dope.clap` to `~/.clap` and `dope-split` to `~/.local/bin`. Rescan plugins in your
 DAW afterwards. `./install.sh --uninstall` removes both.
 
-Needs 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04 or later), Cairo and libX11. The
+Needs 64-bit Linux with glibc 2.35 or newer (Ubuntu 22.04 or later) and libX11. The
 plugin window uses X11 (XWayland on Wayland) and needs a host with CLAP timer support, such as
 Bitwig or REAPER.
+
+### Windows
+
+Unzip everything, then double-click `install.cmd`. It copies `Dope.clap` to
+`%LOCALAPPDATA%\Programs\Common\CLAP`, one of the two folders where hosts look for CLAP plugins, and
+needs no administrator. `install.cmd /uninstall` removes it. To install for everyone on the computer, copy
+`Dope.clap` to `C:\Program Files\Common Files\CLAP` yourself instead.
+
+Needs 64-bit Windows 10 or newer. The files are not signed, so Windows may ask whether to trust them.
 
 ## Using the plugins
 
 Drag a knob, or scroll over it. Shift makes it finer (drag or scroll) and a double-click resets
-it. In Dope Gate you can also drag in the history to move the threshold, in the transfer curve
+it. To type a value, click the number, type and press Enter: `-18`, `2.5k` or `1.5 s` all work.
+Escape leaves it as it was. In Dope Gate you can also drag in the history to move the threshold, in the transfer curve
 to set threshold and ratio, and the two dots in the sidechain screen to filter the key.
 
 ### Presets
@@ -48,7 +61,7 @@ it with the arrows. *Save* writes over the preset you are on (a * means you have
 for a name if there is none; *Save as* always asks. To delete one, point at it in the list and click
 *Delete* twice.
 
-Presets are small text files in `~/.local/share/dope/presets`, in a folder for each plugin. To share
+Presets are small text files in `~/.local/share/dope/presets` (Windows: `%APPDATA%\Dope\Presets`), in a folder for each plugin. To share
 some, copy the files; they appear the next time the list is opened. They keep working in newer versions. Bypass,
 Delta and the listen switches are not part of a preset, so loading one leaves them alone.
 
@@ -146,3 +159,7 @@ not included. Put it in `~/.local/share/dope/models`, or link an existing copy:
 
 `examples/minihost.rs` drives every plugin window on a (virtual) X display and takes screenshots.
 `examples/dopewav.rs` renders a WAV through any of the plugins offline.
+
+## Licence
+
+MIT, see `LICENSE` (`LICENSE.txt` on Windows). The work of others in it keeps its own licences, listed in `THIRD-PARTY.txt`.

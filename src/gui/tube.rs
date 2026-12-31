@@ -2,7 +2,7 @@
 //! scanlines, shadow mask and vignette. Everything that does not depend on the picture is
 //! worked out once per size.
 
-use super::cairo::Canvas;
+use super::canvas::Canvas;
 
 const CURVE: f32 = 0.10;
 const SCAN: f32 = 0.30;
@@ -109,11 +109,12 @@ impl Tube {
         if (w, h) != (self.w, self.h) {
             self.resize(w, h, s);
         }
-        let (data, stride) = canvas.pixels();
-        let stride = stride as usize / 4;
-        // SAFETY: the region was clamped to the surface, whose rows are `stride` pixels apart and
-        // 4-byte aligned; nothing else touches it until we return.
-        let pixels = unsafe { std::slice::from_raw_parts_mut(data as *mut u32, stride * ch as usize) };
+        canvas.with_pixels(|pixels| self.run(pixels, cw as usize, x0, y0));
+    }
+
+    /// The same on rows of `stride` pixels, for the area from `x0` and `y0` on that `resize` was told of.
+    fn run(&mut self, pixels: &mut [u32], stride: usize, x0: usize, y0: usize) {
+        let (w, h) = (self.w, self.h);
         for (row, out) in self.source.chunks_exact_mut(w).enumerate() {
             let start = (y0 + row) * stride + x0;
             out.copy_from_slice(&pixels[start..start + w]);
@@ -140,7 +141,7 @@ impl Tube {
                 let i = y * w + x;
                 let gain = self.gain[i];
                 if gain[0] == 0.0 {
-                    *out = 0x07090b;
+                    *out = 0xff07090b;
                     continue;
                 }
                 let [sx, sy, fringe] = self.map[i];
@@ -163,7 +164,7 @@ impl Tube {
                 let (g0, g1) = (gx as usize, (gx as usize + 1).min(gw - 1));
                 let (h0, h1) = (gy as usize * gw, (gy as usize + 1).min(gh - 1) * gw);
                 let (a, b, c, d) = (self.glow[h0 + g0], self.glow[h0 + g1], self.glow[h1 + g0], self.glow[h1 + g1]);
-                let mut packed = 0u32;
+                let mut packed = 255u32;
                 for k in 0..3 {
                     let top = a[k] + (b[k] - a[k]) * gx.fract();
                     let bottom = c[k] + (d[k] - c[k]) * gx.fract();
@@ -174,6 +175,5 @@ impl Tube {
                 *out = packed;
             }
         }
-        canvas.touched();
     }
 }

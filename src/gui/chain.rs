@@ -1,8 +1,10 @@
 //! Dope Chain: a strip of modules to switch, choose and drag into order, over the chosen one's panel.
 
-use super::cairo::{Align, Canvas};
+use super::bar::Key;
+use super::canvas::{Align, Canvas};
 use super::lcd;
 use super::port::Port;
+use super::typed::{Answer, Typed};
 use super::view::*;
 use super::{Panel, WIDTH};
 use crate::plugin::Kind as Plugin;
@@ -26,7 +28,7 @@ fn power(t: Rect) -> Rect {
 enum Hold {
     /// Position in the order, pointer offset within the tile, and whether it has really moved.
     Tile { place: usize, grip: f64, x: f64, moved: bool },
-    Output { y: f64, value: f64 },
+    Output { y: f64, value: f64, moved: bool },
 }
 
 pub struct ChainView {
@@ -34,6 +36,7 @@ pub struct ChainView {
     panels: Vec<View>,
     focus: usize,
     hold: Option<Hold>,
+    typed: Option<Typed>,
     pointer: (f64, f64),
     /// The mouse went down in the module's panel.
     below: bool,
@@ -65,6 +68,7 @@ impl ChainView {
             panels: panels.into(),
             focus,
             hold: None,
+            typed: None,
             pointer: (-1.0, -1.0),
             below: false,
             dirty: true,
@@ -144,16 +148,43 @@ impl ChainView {
         panel(c, OUTPUT, TILE, if hot(OUTPUT) { SLATE } else { BORDER });
         c.color(LABEL);
         c.text(OUTPUT.x + OUTPUT.w / 2.0, OUTPUT.y + 17.0, 10.5, false, Align::Center, "OUTPUT DB");
-        let text = format!("{:+.1}", self.port.plain(CHAIN_OUTPUT) + 0.0);
-        lcd::text(c, OUTPUT.x + OUTPUT.w / 2.0, OUTPUT.y + 35.0, 2.6, Align::Center, TEXT, 1.0, &text);
+        if let Some(t) = &self.typed {
+            t.draw(c, rect(OUTPUT.x + 5.0, OUTPUT.y + 22.0, OUTPUT.w - 10.0, 26.0));
+        } else {
+            let text = format!("{:+.1}", self.port.plain(CHAIN_OUTPUT) + 0.0);
+            lcd::text(c, OUTPUT.x + OUTPUT.w / 2.0, OUTPUT.y + 35.0, 2.6, Align::Center, TEXT, 1.0, &text);
+        }
         pill(c, BYPASS, "Bypass", self.port.on(CHAIN_BYPASS), hot(BYPASS), true);
         pill(c, DELTA, "Delta", self.port.on(chain_delta()), hot(DELTA), true);
     }
 }
 
 impl Panel for ChainView {
+    fn typing(&self) -> bool {
+        self.typed.is_some() || self.panels[self.focus].typing()
+    }
+    fn key(&mut self, key: Key) {
+        let Some(t) = &mut self.typed else { return self.panels[self.focus].key(key) };
+        self.dirty = true;
+        match t.key(key) {
+            Answer::More => return,
+            Answer::Cancel => {}
+            Answer::Set(v) => self.port.set_once(CHAIN_OUTPUT, v),
+        }
+        self.typed = None;
+    }
+    fn settle(&mut self) {
+        self.panels[self.focus].settle();
+        if let Some(t) = self.typed.take() {
+            self.dirty = true;
+            if let Some(v) = t.value() {
+                self.port.set_once(CHAIN_OUTPUT, v);
+            }
+        }
+    }
     fn press(&mut self, x: f64, y: f64, double: bool) {
         self.release();
+        self.settle();
         self.pointer = (x, y);
         if y >= STRIP {
             self.below = true;
@@ -171,7 +202,7 @@ impl Panel for ChainView {
                 return self.port.set_once(CHAIN_OUTPUT, self.port.defs[CHAIN_OUTPUT].host_default());
             }
             self.port.begin(CHAIN_OUTPUT);
-            self.hold = Some(Hold::Output { y, value: self.port.get(CHAIN_OUTPUT) });
+            self.hold = Some(Hold::Output { y, value: self.port.get(CHAIN_OUTPUT), moved: false });
             return;
         }
         for (place, module) in self.order().into_iter().enumerate() {
@@ -197,7 +228,11 @@ impl Panel for ChainView {
                 *moved |= (*left - home).abs() > 6.0;
                 self.dirty = true;
             }
-            Some(Hold::Output { y: from, value }) => {
+            Some(Hold::Output { y: from, value, moved }) => {
+                if !*moved && (*from - y).abs() < TAP {
+                    return;
+                }
+                *moved = true;
                 *value = (*value + (*from - y) * if fine { 0.0005 } else { 0.005 }).clamp(0.0, 1.0);
                 *from = y;
                 self.port.set(CHAIN_OUTPUT, *value);
@@ -227,7 +262,13 @@ impl Panel for ChainView {
                 }
                 self.dirty = true;
             }
-            Some(Hold::Output { .. }) => self.port.end(CHAIN_OUTPUT),
+            Some(Hold::Output { moved, .. }) => {
+                self.port.end(CHAIN_OUTPUT);
+                if !moved {
+                    self.typed = Some(Typed::new(CHAIN_OUTPUT, &self.port.defs[CHAIN_OUTPUT], self.port.get(CHAIN_OUTPUT)));
+                    self.dirty = true;
+                }
+            }
             _ => {}
         }
     }

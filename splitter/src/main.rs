@@ -2,7 +2,7 @@
 
 #![allow(non_upper_case_globals)] // Xlib event names in patterns
 
-use dope::gui::{cairo::Canvas, put};
+use dope::gui::{canvas::Canvas, put};
 use dope_split_window::app::{App, Request, HEIGHT, WIDTH};
 use dope_split_window::dnd::{Dnd, DndEvent};
 use std::ffi::{c_uchar, CString};

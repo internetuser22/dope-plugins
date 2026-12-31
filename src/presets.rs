@@ -36,12 +36,19 @@ fn number(v: f64) -> String {
 pub fn tidy(name: &str) -> Option<String> {
     let s: String = name.chars().filter(|c| !c.is_control() && !"/\\:*?\"<>|".contains(*c)).take(LONGEST).collect();
     let s = s.trim().trim_start_matches('.').trim_end_matches('.').trim();
-    (!s.is_empty() && !s.eq_ignore_ascii_case(DEFAULT)).then(|| s.to_string())
+    // Windows takes these for devices, whatever comes after a dot.
+    let stem = s.split('.').next().unwrap_or(s).trim_end().to_ascii_uppercase();
+    let port = |p: &str| stem.strip_prefix(p).is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit());
+    let device = ["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str()) || port("COM") || port("LPT");
+    (!s.is_empty() && !device && !s.eq_ignore_ascii_case(DEFAULT)).then(|| s.to_string())
 }
 
 impl Store {
     pub fn new(plugin: &'static str, defs: &'static [Def]) -> Option<Self> {
         let set = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+        if cfg!(windows) {
+            return Some(Self::at(&set("APPDATA")?.join("Dope").join("Presets"), plugin, defs));
+        }
         let data = set("XDG_DATA_HOME").or_else(|| Some(set("HOME")?.join(".local/share")))?;
         Some(Self::at(&data.join("dope/presets"), plugin, defs))
     }

@@ -1,6 +1,6 @@
 //! Dot-matrix LCD numbers and dot-grid level bars.
 
-use super::cairo::{Align, Canvas, Rgb};
+use super::canvas::{Align, Canvas, Rgb};
 
 /// 5x7 glyphs: columns, then rows from the top with the leftmost column in the highest bit.
 fn glyph(c: char) -> Option<(usize, [u8; 7])> {

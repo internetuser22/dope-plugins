@@ -76,7 +76,13 @@ impl Module {
     }
     fn from_chain(self, v: &Values) -> Values {
         let n = self.all_defs().len();
-        std::array::from_fn(|i| if i < n { v[self.chain_index(i)] } else { 0.0 })
+        let mut own: Values = std::array::from_fn(|i| if i < n { v[self.chain_index(i)] } else { 0.0 });
+        // The chain's Delta takes the place of the modules' own. Both at once would leave the input
+        // missing from what never contained it, which sounds like the input itself.
+        if v[chain_delta()] > 0.5 && v[CHAIN_BYPASS] < 0.5 {
+            own[if self == Module::Smooth { smooth::DELTA } else { self.delta().unwrap() }] = 0.0;
+        }
+        own
     }
     pub fn bypass(self) -> usize {
         match self {

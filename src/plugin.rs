@@ -108,7 +108,7 @@ const fn descriptor(
         url: c"".as_ptr(),
         manual_url: c"".as_ptr(),
         support_url: c"".as_ptr(),
-        version: c"0.6.1".as_ptr(),
+        version: c"0.7.0".as_ptr(),
         description: description.as_ptr(),
         features: features.0.as_ptr(),
     }
@@ -924,15 +924,19 @@ unsafe extern "C" fn remote_get(plugin: *const clap_plugin, index: u32, out: *mu
 
 static TIMER: clap_plugin_timer_support = clap_plugin_timer_support { on_timer: Some(on_timer) };
 unsafe extern "C" fn on_timer(plugin: *const clap_plugin, id: clap_id) {
-    finish_learning(this(plugin));
-    let m = main(this(plugin));
-    if m.timer == Some(id) {
-        if let Some(gui) = &mut m.gui {
-            gui.tick();
-            let p = this(plugin);
-            if p.shared.preset_loaded.swap(false, Relaxed) {
-                preset_loaded(p.host);
-            }
+    if main(this(plugin)).timer == Some(id) {
+        gui_tick(plugin);
+    } else {
+        finish_learning(this(plugin));
+    }
+}
+unsafe fn gui_tick(plugin: *const clap_plugin) {
+    let p = this(plugin);
+    finish_learning(p);
+    if let Some(gui) = &mut main(p).gui {
+        gui.tick();
+        if p.shared.preset_loaded.swap(false, Relaxed) {
+            preset_loaded(p.host);
         }
     }
 }
@@ -968,11 +972,12 @@ static GUI: clap_plugin_gui = clap_plugin_gui {
     show: Some(gui_show),
     hide: Some(gui_hide),
 };
+const WINDOW_API: &CStr = if cfg!(windows) { CLAP_WINDOW_API_WIN32 } else { CLAP_WINDOW_API_X11 };
 unsafe extern "C" fn gui_supported(_: *const clap_plugin, api: *const c_char, floating: bool) -> bool {
-    !floating && !api.is_null() && CStr::from_ptr(api) == CLAP_WINDOW_API_X11
+    !floating && !api.is_null() && CStr::from_ptr(api) == WINDOW_API
 }
 unsafe extern "C" fn gui_preferred(_: *const clap_plugin, api: *mut *const c_char, floating: *mut bool) -> bool {
-    *api = CLAP_WINDOW_API_X11.as_ptr();
+    *api = WINDOW_API.as_ptr();
     *floating = false;
     true
 }
@@ -985,11 +990,6 @@ unsafe extern "C" fn gui_create(plugin: *const clap_plugin, api: *const c_char, 
     if m.gui.is_some() {
         return false;
     }
-    let Some(register) =
-        host_ext::<clap_host_timer_support>(p.host, CLAP_EXT_TIMER_SUPPORT).and_then(|t| t.register_timer)
-    else {
-        return false;
-    };
     let host = p.host;
     let request_flush = host_ext::<clap_host_params>(host, CLAP_EXT_PARAMS).and_then(|h| h.request_flush);
     let notify = Box::new(move || {
@@ -999,11 +999,17 @@ unsafe extern "C" fn gui_create(plugin: *const clap_plugin, api: *const c_char, 
     });
     let Some(mut gui) = Gui::new(p.kind, p.shared.clone(), notify) else { return false };
     gui.set_scale(m.scale);
-    let mut id = CLAP_INVALID_ID;
-    if !register(host, 16, &mut id) {
-        return false;
+    // Windows has timers of its own, which work in hosts that offer none.
+    #[cfg(windows)]
+    gui.on_timer(Box::new(move || unsafe { gui_tick(plugin) }));
+    #[cfg(not(windows))]
+    {
+        let mut id = CLAP_INVALID_ID;
+        match host_ext::<clap_host_timer_support>(host, CLAP_EXT_TIMER_SUPPORT).and_then(|t| t.register_timer) {
+            Some(register) if register(host, 16, &mut id) => m.timer = Some(id),
+            _ => return false,
+        }
     }
-    m.timer = Some(id);
     m.gui = Some(gui);
     true
 }
@@ -1061,11 +1067,16 @@ unsafe extern "C" fn gui_set_size(plugin: *const clap_plugin, w: u32, h: u32) ->
 }
 unsafe extern "C" fn gui_set_parent(plugin: *const clap_plugin, window: *const clap_window) -> bool {
     let w = &*window;
-    if CStr::from_ptr(w.api) != CLAP_WINDOW_API_X11 {
+    if CStr::from_ptr(w.api) != WINDOW_API {
         return false;
     }
     match &mut main(this(plugin)).gui {
-        Some(g) => g.attach(w.specific.x11),
+        Some(g) => {
+            #[cfg(windows)]
+            return g.attach(w.specific.win32);
+            #[cfg(not(windows))]
+            g.attach(w.specific.x11)
+        },
         None => false,
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::job::{piece_paths, Job, Piece, Update};
 use crate::player::Player;
-use dope::gui::cairo::{Align, Canvas};
+use dope::gui::canvas::{Align, Canvas};
 use dope::gui::lcd;
 use dope::gui::tube::Tube;
 use dope::gui::view::*;

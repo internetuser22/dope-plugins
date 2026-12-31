@@ -1,8 +1,9 @@
 [package]
 name = "dope-split-window"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2021"
 description = "Dope Split: a window for the drum stem splitter"
+license = "MIT"
 publish = false
 
 [lib]

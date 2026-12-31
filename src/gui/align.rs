@@ -1,6 +1,6 @@
 //! The aligner's panel: a triggered scope of track over reference, and how well they agree.
 
-use super::cairo::{Align, Canvas};
+use super::canvas::{Align, Canvas};
 use super::lcd;
 use super::view::*;
 use crate::align::{self as a, FOUND, NO_MATCH};

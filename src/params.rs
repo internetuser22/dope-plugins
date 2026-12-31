@@ -187,7 +187,7 @@ impl Def {
         }
     }
     pub fn parse(&self, text: &str) -> Option<f64> {
-        let t = text.trim().to_lowercase();
+        let t = text.trim().to_lowercase().replace(',', ".");
         if let Curve::Choice(o) = self.curve {
             if let Some(i) = o.iter().position(|s| s.to_lowercase() == t) {
                 return Some(i as f64);
@@ -209,6 +209,10 @@ impl Def {
         match self.unit {
             Unit::Ms if suffix.starts_with('s') => v *= 1000.0,
             Unit::Hz | Unit::HpHz | Unit::LpHz if suffix.starts_with('k') => v *= 1000.0,
+            // Below anything there is, "2.5" can only mean kHz.
+            Unit::Hz | Unit::HpHz | Unit::LpHz if suffix.is_empty() && v > 0.0 && v < self.min && v * 1000.0 <= self.max => {
+                v *= 1000.0
+            }
             _ => {}
         }
         Some(self.to_host(v))
@@ -217,6 +221,18 @@ impl Def {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn typed_values() {
+        let plain = |i: usize, t: &str| super::DEFS[i].parse(t).map(|h| (super::DEFS[i].to_plain(h) * 100.0).round() / 100.0);
+        for (i, text, value) in [
+            (1, "-18", Some(-18.0)), (1, " -18,5 db", Some(-18.5)), (1, "-500", Some(-80.0)), (1, "loud", None), (1, "", None),
+            (1, "-", None), (2, "4", Some(4.0)), (2, "1:4", Some(4.0)), (8, "1.5s", Some(1500.0)), (8, "80", Some(80.0)),
+            (13, "2.5k", Some(2500.0)), (13, "2.5", Some(2500.0)), (13, "80", Some(80.0)), (13, "off", Some(20.0)), (20, "50 %", Some(50.0)),
+        ] {
+            assert_eq!(plain(i, text), value, "{i} {text}");
+        }
+    }
 
     #[test]
     fn defaults_and_text_round_trip() {

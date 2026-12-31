@@ -1,8 +1,10 @@
 //! Layout, drawing and mouse handling, in logical coordinates.
 
-use super::cairo::{Align, Canvas, Rgb};
+use super::bar::Key;
+use super::canvas::{Align, Canvas, Rgb};
 use super::lcd;
 use super::tube::Tube;
+use super::typed::{Answer, Typed};
 use super::port::Port;
 use super::spectrum::{self, Analyser};
 use super::{Panel, HEIGHT, WIDTH};
@@ -268,6 +270,8 @@ fn widgets() -> Vec<Widget> {
 }
 
 struct Drag {
+    /// Went down on the number and has not moved: a click, to type a value
+    tap: bool,
     widget: Widget,
     params: Vec<usize>,
     x: f64,
@@ -287,6 +291,9 @@ pub struct View {
     idle_ticks: u32,
     hover: Option<Widget>,
     drag: Option<Drag>,
+    typed: Option<Typed>,
+    /// The mouse is over a number.
+    over_number: bool,
     seen_version: u32,
     pub(super) dirty: bool,
     /// Peak marks for the input and output meters, and how long they still stay put.
@@ -325,6 +332,8 @@ impl View {
             idle_ticks: 0,
             hover: None,
             drag: None,
+            typed: None,
+            over_number: false,
             seen_version: 0,
             dirty: true,
             holds: [(-120.0, 0); 2],
@@ -375,9 +384,45 @@ impl View {
     }
 }
 
+/// How far the mouse moves before a click becomes a drag
+pub(super) const TAP: f64 = 3.0;
+
+impl Widget {
+    /// Where a knob shows its value.
+    fn number(&self) -> Option<Rect> {
+        let Kind::Knob { tile, .. } = self.kind else { return None };
+        let (a, y) = (self.area, self.area.y + if tile { 102.0 } else { 86.0 });
+        let w = (a.w - 4.0).min(90.0);
+        Some(rect(a.x + (a.w - w) / 2.0, y - 14.0, w, 28.0))
+    }
+}
+
 impl Panel for View {
+    fn typing(&self) -> bool {
+        self.typed.is_some()
+    }
+    fn key(&mut self, key: Key) {
+        let Some(t) = &mut self.typed else { return };
+        self.dirty = true;
+        let param = t.param;
+        match t.key(key) {
+            Answer::More => return,
+            Answer::Cancel => {}
+            Answer::Set(v) => self.shared.set_once(param, v),
+        }
+        self.typed = None;
+    }
+    fn settle(&mut self) {
+        if let Some(t) = self.typed.take() {
+            self.dirty = true;
+            if let Some(v) = t.value() {
+                self.shared.set_once(t.param, v);
+            }
+        }
+    }
     fn press(&mut self, x: f64, y: f64, double: bool) {
         self.release();
+        self.settle();
         let Some(widget) = self.at(x, y) else { return };
         let params = match widget.kind {
             Kind::Segments(options) => {
@@ -419,19 +464,24 @@ impl Panel for View {
         }
         params.iter().for_each(|&i| self.shared.begin(i));
         let values = params.iter().map(|&i| self.shared.get(i)).collect();
-        self.drag = Some(Drag { widget, params, x, y, values });
+        self.drag = Some(Drag { tap: widget.number().is_some_and(|n| n.has(x, y)), widget, params, x, y, values });
         self.dirty = true;
     }
 
     fn motion(&mut self, x: f64, y: f64, fine: bool) {
         let Some(d) = &mut self.drag else {
             let hover = self.at(x, y);
-            if hover != self.hover {
-                self.hover = hover;
+            let over = hover.and_then(|w| w.number()).is_some_and(|n| n.has(x, y));
+            if hover != self.hover || over != self.over_number {
+                (self.hover, self.over_number) = (hover, over);
                 self.dirty = true;
             }
             return;
         };
+        if d.tap && (x - d.x).hypot(y - d.y) < TAP {
+            return;
+        }
+        d.tap = false;
         let speed = if fine { 0.1 } else { 1.0 };
         let (dx, dy) = ((x - d.x) * speed, (d.y - y) * speed);
         let from = (d.x, d.y);
@@ -468,6 +518,10 @@ impl Panel for View {
     fn release(&mut self) {
         if let Some(d) = self.drag.take() {
             d.params.iter().for_each(|&i| self.shared.end(i));
+            if d.tap {
+                let i = d.widget.param;
+                self.typed = Some(Typed::new(i, &self.shared.defs[i], self.shared.get(i)));
+            }
             self.dirty = true;
         }
     }
@@ -725,7 +779,18 @@ impl View {
         c.line(x + cos * r * 0.35, y + sin * r * 0.35, x + cos * r * 0.8, y + sin * r * 0.8, 2.2);
 
         let color = if hot { ACCENT } else { TEXT };
-        lcd::text(c, x, a.y + if tile { 102.0 } else { 86.0 }, 3.0, Align::Center, color, alpha, number);
+        let area = w.number().unwrap_or(a);
+        match &self.typed {
+            Some(t) if t.param == w.param => t.draw(c, area),
+            _ => {
+                if hot && self.over_number && self.drag.is_none() {
+                    c.color(SLATE);
+                    c.rounded(area.x + 0.5, area.y + 0.5, area.w - 1.0, area.h - 1.0, 4.0);
+                    c.stroke(1.0);
+                }
+                lcd::text(c, x, area.y + area.h / 2.0, 3.0, Align::Center, color, alpha, number);
+            }
+        }
         if !tile {
             c.color_a(LABEL, alpha);
             c.text(x, a.y + 111.0, 10.5, false, Align::Center, unit);

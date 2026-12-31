@@ -1,6 +1,6 @@
 //! The panels drawn over a live spectrum: the equaliser and Smooth.
 
-use super::cairo::{Align, Canvas, Rgb};
+use super::canvas::{Align, Canvas, Rgb};
 use super::lcd;
 use super::tube::Tube;
 use super::view::*;

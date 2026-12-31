@@ -1,6 +1,6 @@
 //! The preset bar along the top of every window, over the plugin's own panel.
 
-use super::cairo::{Align, Canvas};
+use super::canvas::{Align, Canvas};
 use super::view::*;
 use super::Panel;
 use crate::params::Values;
@@ -71,7 +71,7 @@ impl Bar {
             uncover: false,
         }
     }
-    pub fn typing(&self) -> bool {
+    fn naming(&self) -> bool {
         matches!(self.mode, Mode::Naming { .. })
     }
     fn current(&self) -> String {
@@ -180,9 +180,9 @@ impl Bar {
         }
         self.save(&name);
     }
-    pub fn key(&mut self, key: Key) {
+    fn enter(&mut self, key: Key) {
         self.dirty = true;
-        let Mode::Naming { text, fresh, replace } = &mut self.mode else { return };
+        let Mode::Naming { text, fresh, replace } = &mut self.mode else { return self.panel.key(key) };
         self.problem = None;
         match key {
             Key::Enter => return self.finish_name(),
@@ -254,16 +254,16 @@ impl Bar {
                 c.text(x, y, 13.0, false, Align::Left, &if self.changed { format!("{name} *") } else { name });
             }
         });
-        if !self.typing() {
+        if !self.naming() {
             let (x, y) = (NAME.x + NAME.w - 14.0, NAME.y + NAME.h / 2.0);
             c.color(LABEL);
             c.polyline([(x - 4.0, y - 2.0), (x, y + 2.5), (x + 4.0, y - 2.0)].into_iter());
             c.stroke(1.6);
         }
         let asked = matches!(self.mode, Mode::Naming { replace: true, .. });
-        let (left, right) = if self.typing() { (if asked { "Replace" } else { "Save" }, "Cancel") } else { ("Save", "Save as") };
-        let ready = self.typing() || self.changed || self.own().is_none();
-        pill(c, SAVE, left, self.typing(), ready && hot(SAVE), asked);
+        let (left, right) = if self.naming() { (if asked { "Replace" } else { "Save" }, "Cancel") } else { ("Save", "Save as") };
+        let ready = self.naming() || self.changed || self.own().is_none();
+        pill(c, SAVE, left, self.naming(), ready && hot(SAVE), asked);
         pill(c, SAVE_AS, right, false, hot(SAVE_AS), false);
         let note = match (&self.problem, asked) {
             (Some(p), _) => p.as_str(),
@@ -347,8 +347,20 @@ impl Bar {
 }
 
 impl Panel for Bar {
+    fn typing(&self) -> bool {
+        self.naming() || self.panel.typing()
+    }
+    fn key(&mut self, key: Key) {
+        self.enter(key);
+    }
+    fn settle(&mut self) {
+        self.panel.settle();
+    }
     fn press(&mut self, x: f64, y: f64, double: bool) {
         self.pointer = (x, y);
+        if y < BAR_HEIGHT || self.mode != Mode::Shut {
+            self.panel.settle();
+        }
         if matches!(self.mode, Mode::List { .. }) && !NAME.has(x, y) {
             self.dirty = true;
             let outside = y < BAR_HEIGHT - 2.0;
@@ -358,7 +370,7 @@ impl Panel for Bar {
             }
         }
         if y >= BAR_HEIGHT {
-            if self.typing() {
+            if self.naming() {
                 return self.shut();
             }
             self.below = true;
@@ -366,7 +378,7 @@ impl Panel for Bar {
         }
         self.dirty = true;
         let hit = |r: Rect| r.has(x, y);
-        if self.typing() {
+        if self.naming() {
             if hit(SAVE) {
                 self.finish_name();
             } else if !hit(NAME) {
