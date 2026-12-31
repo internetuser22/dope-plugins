@@ -3,12 +3,12 @@
 Audio tools for Linux, Windows and Mac, in one CLAP file, plus a drum splitter with its own window (Linux only
 for now).
 
-> **This is a beta.** On Linux it has been used in REAPER. **The Windows version is new and has only been
-> tested under Wine, not on a real Windows PC yet. The Mac version is a prerelease:** automatic tests
-> have loaded it and worked its windows on Apple Silicon and Intel Macs, but nobody has used it in a DAW
-> there yet. Bitwig is untested everywhere. Save your project first, and keep the volume down the first
-> time. If something is wrong, please open an issue with your DAW and its version, your system, on
-> Windows the display scaling (Settings > System > Display), and a screenshot.
+> **This is a beta.** On Linux it has been used in REAPER. The Windows version is new: it passes its
+> tests under Wine and has been tried on one real Windows PC so far. **The Mac version is a prerelease:**
+> automatic tests have loaded it and worked its windows on Apple Silicon and Intel Macs, but nobody has
+> used it in a DAW there yet. Bitwig is untested everywhere. Save your project first, and keep the volume
+> down the first time. If something is wrong, please open an issue with your DAW and its version, your
+> system, on Windows the display scaling (Settings > System > Display), and a screenshot.
 
 - **Dope Gate**: gate, expander and ducker. Six styles (Classic, Clean, Vocal, Guitar, Upward,
   Ducking), up to 10 ms lookahead, hysteresis, a filtered internal or external sidechain,

@@ -9,7 +9,7 @@
 | --- | --- |
 | All ten plugins, their windows and presets | Done |
 | Tests | All pass under Wine, as does `minihost`; REAPER 6.83 for Windows plays all ten under Wine |
-| Real Windows | **Not tried yet** |
+| Real Windows | Tried on one PC, without trouble |
 | Installer | `install.cmd`, for the current user; nothing is signed |
 | Dope Split window | Not ported |
 | `dope-split` command | Python itself is portable; needs a launcher and paths for Windows |
@@ -25,7 +25,7 @@
 
 ## Left to do
 
-1. **Try it on real Windows**, in at least REAPER and Bitwig. Wine does not prove DPI scaling (also with
+1. **Try it on more Windows PCs**, in at least REAPER and Bitwig. Wine does not prove DPI scaling (also with
    two monitors), focus or redraw behaviour.
 2. **Dope Split window.** Port `splitter/`: the window and drag-and-drop (OLE), playback through WASAPI,
    positioned file reads (`seek_read`), the system file dialog.
