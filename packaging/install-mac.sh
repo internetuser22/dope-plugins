@@ -19,6 +19,9 @@ cp -R "$here/Dope.clap" "$to/.Dope.clap.new"
 # The plugins are not signed with an Apple account, so macOS refuses the downloaded copy while it is marked as
 # such. This takes the mark off this one plugin and changes no setting of the Mac.
 xattr -dr com.apple.quarantine "$to/.Dope.clap.new" 2>/dev/null || true
+# The file inside is signed already, as Apple Silicon insists; only a Mac can seal the folder around it as well.
+# The plugins load without that, so carry on if it fails.
+codesign --force --sign - "$to/.Dope.clap.new" 2>/dev/null || echo "Note: could not sign the plugins again; carrying on."
 rm -rf "$to/Dope.clap"
 mv "$to/.Dope.clap.new" "$to/Dope.clap"
 echo "Installed $to/Dope.clap (rescan plugins in your DAW)"

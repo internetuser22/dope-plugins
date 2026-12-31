@@ -100,8 +100,9 @@ fn main() {
         let mut far = std::collections::VecDeque::from(vec![0f32; 149]); // the reference: 3.1 ms late and flipped
         let (draw, ticks) = (std::cell::Cell::new(Duration::ZERO), std::cell::Cell::new(0u32));
         let mut run = |seconds: f64| {
-            let start = Instant::now();
-            while start.elapsed().as_secs_f64() < seconds {
+            // As much sound as that takes, too, on a system that oversleeps
+            let (start, enough) = (Instant::now(), at + (seconds * 48000.0) as u64);
+            while start.elapsed().as_secs_f64() < seconds || at < enough {
                 let mut l: Vec<f32> = (0..768).map(|i| drums(at + i, &mut noise)).collect();
                 at += 768;
                 let mut r = l.clone();
@@ -143,7 +144,9 @@ fn main() {
             click(110, 380);
             run(1.0);
             shot("6-align-listening");
+            let (before, start) = (ticks.get(), Instant::now());
             run(6.0);
+            println!("{:.1} ms between blocks", start.elapsed().as_secs_f64() * 1000.0 / (ticks.get() - before) as f64);
             println!("align draw: {:.2} ms per frame", draw.get().as_secs_f64() * 1000.0 / ticks.get() as f64);
             shot("7-aligned");
             assert!((value(0) * 20.0 - 10.0 - 149.0 / 48.0).abs() < 0.02 && value(1) == 1.0 && value(3) == 0.0, "{} {}", value(0), value(1));

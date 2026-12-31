@@ -44,8 +44,9 @@ jobs:
         run: |
           unzip -q package/*.zip -d package
           sh package/dope-*/install.sh
-          codesign --verify --verbose "$HOME/Library/Audio/Plug-Ins/CLAP/Dope.clap/Contents/MacOS/Dope"
+          codesign --verify --strict --verbose "$HOME/Library/Audio/Plug-Ins/CLAP/Dope.clap"
       - name: Tests
+        if: ${{ !cancelled() }}
         run: rustup update stable && rustup default stable && cargo test --release --locked
       - name: Every plugin's window
         if: ${{ !cancelled() }}
